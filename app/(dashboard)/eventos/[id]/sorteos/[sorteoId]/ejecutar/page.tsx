@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { sorteoIdParamsSchema } from "@/modules/sorteos/schemas/sorteo.schema";
 import { EjecucionPanel } from "@/modules/sorteos/components/ejecucion-panel";
+import { vozConfigurada } from "@/modules/sorteos/lib/voz";
 import { listEjecuciones } from "@/modules/sorteos/services/ejecucion.service";
 import {
   getSorteo,
@@ -115,6 +116,7 @@ async function EjecutarSorteoContent({
         empresasParticipantes={empresasParticipantes}
         navegacion={navegacion}
         cuotaSugerencias={sugerencias}
+        vozDisponible={vozConfigurada()}
       />
     </div>
   );

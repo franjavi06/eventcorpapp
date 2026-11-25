@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -16,6 +16,8 @@ import {
   Trophy,
   UserPlus,
   UserX,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -73,6 +75,7 @@ type EjecucionPanelProps = {
   empresasParticipantes?: EmpresaParticipanteInfo[];
   navegacion?: SorteosNavegacion;
   cuotaSugerencias?: ValoresSugeridosEvento;
+  vozDisponible?: boolean;
 };
 
 type ElegibleItem = {
@@ -149,6 +152,57 @@ type ElegiblesPreviewData = {
 
 const PAUSA_CELEBRACION_MS = 1800;
 
+// Voz animadora (ElevenLabs vía /api/voz). Todo fallo es silencioso: la
+// ruleta jamás se bloquea por el audio.
+const VOZ_STORAGE_KEY = "eventcorp.voz";
+const VOZ_MAX_MS = 15000;
+
+type VozPayload =
+  | { tipo: "inicio"; nombreSorteo: string }
+  | { tipo: "ganador"; posicion: number; nombre: string; empresa: string }
+  | { tipo: "reemplazo" }
+  | { tipo: "cierre" };
+
+function payloadVozGanador(g: GanadorInfo): VozPayload {
+  return {
+    tipo: "ganador",
+    posicion: g.posicion ?? 1,
+    nombre: g.nombre,
+    empresa: g.empresa,
+  };
+}
+
+const vozListeners = new Set<() => void>();
+
+function suscribirVoz(callback: () => void): () => void {
+  vozListeners.add(callback);
+  return () => {
+    vozListeners.delete(callback);
+  };
+}
+
+function notificarVoz() {
+  vozListeners.forEach((cb) => cb());
+}
+
+function leerVozPreferida(): boolean {
+  return window.localStorage.getItem(VOZ_STORAGE_KEY) !== "0";
+}
+
+async function fetchVozBlob(payload: VozPayload): Promise<Blob | null> {
+  try {
+    const res = await fetch("/api/voz", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) return null;
+    return await res.blob();
+  } catch {
+    return null;
+  }
+}
+
 function formatCargo(g: { puesto?: string | null; departamento?: string | null }) {
   const parts = [g.puesto, g.departamento].filter(
     (v): v is string => !!v && v.trim().length > 0,
@@ -169,6 +223,7 @@ export function EjecucionPanel({
   empresasParticipantes = [],
   navegacion,
   cuotaSugerencias,
+  vozDisponible = false,
 }: EjecucionPanelProps) {
   const router = useRouter();
   const panelRef = useRef<HTMLDivElement>(null);
@@ -204,6 +259,103 @@ export function EjecucionPanel({
   const [justRevealedIdx, setJustRevealedIdx] = useState<number | null>(null);
   const poolRef = useRef<string[]>([]);
   const winnersListRef = useRef<HTMLDivElement>(null);
+  // Preferencia de voz persistida por navegador (por defecto activada).
+  // useSyncExternalStore evita hydration mismatch: en SSR asume activada y
+  // corrige tras hidratar si el usuario la había silenciado.
+  const vozActiva = useSyncExternalStore(
+    suscribirVoz,
+    leerVozPreferida,
+    () => true,
+  );
+  const vozActivaRef = useRef(vozActiva);
+  vozActivaRef.current = vozActiva;
+  const vozCacheRef = useRef<Map<string, Promise<Blob | null>>>(new Map());
+  const vozChainRef = useRef<Promise<void>>(Promise.resolve());
+  const audioActualRef = useRef<HTMLAudioElement | null>(null);
+
+  function toggleVoz() {
+    const nueva = !vozActivaRef.current;
+    window.localStorage.setItem(VOZ_STORAGE_KEY, nueva ? "1" : "0");
+    notificarVoz();
+    if (!nueva && audioActualRef.current) {
+      audioActualRef.current.pause();
+      audioActualRef.current = null;
+    }
+  }
+
+  function prefetchVoz(payload: VozPayload) {
+    if (!vozDisponible) return;
+    const clave = JSON.stringify(payload);
+    if (!vozCacheRef.current.has(clave)) {
+      vozCacheRef.current.set(clave, fetchVozBlob(payload));
+    }
+  }
+
+  // Precargar las frases fijas al montar: al girar ya estarán en caché.
+  useEffect(() => {
+    prefetchVoz({ tipo: "inicio", nombreSorteo: nombre });
+    prefetchVoz({ tipo: "cierre" });
+    prefetchVoz({ tipo: "reemplazo" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vozDisponible, nombre]);
+
+  // Detener cualquier audio al desmontar (cambio de sorteo o salida).
+  useEffect(() => {
+    return () => {
+      audioActualRef.current?.pause();
+      audioActualRef.current = null;
+    };
+  }, []);
+
+  /** Reproduce una frase; resuelve al terminar, fallar o superar el tope. */
+  function reproducirVoz(payload: VozPayload): Promise<void> {
+    return (async () => {
+      if (!vozDisponible || !vozActivaRef.current) return;
+      const blob = await prefetchVozAsync(payload);
+      if (!blob || !vozActivaRef.current) return;
+      const audio = new Audio(URL.createObjectURL(blob));
+      audioActualRef.current = audio;
+      await new Promise<void>((resolve) => {
+        let terminado = false;
+        const fin = () => {
+          if (terminado) return;
+          terminado = true;
+          clearTimeout(tope);
+          URL.revokeObjectURL(audio.src);
+          resolve();
+        };
+        const tope = setTimeout(fin, VOZ_MAX_MS);
+        audio.onended = fin;
+        audio.onerror = fin;
+        audio.play().then(undefined, fin);
+      });
+      if (audioActualRef.current === audio) audioActualRef.current = null;
+    })().catch(() => {});
+  }
+
+  function prefetchVozAsync(payload: VozPayload): Promise<Blob | null> {
+    const clave = JSON.stringify(payload);
+    let p = vozCacheRef.current.get(clave);
+    if (!p) {
+      p = fetchVozBlob(payload);
+      vozCacheRef.current.set(clave, p);
+    }
+    return p;
+  }
+
+  /**
+   * Encola una frase para que las voces no se encimen. Devuelve una promesa
+   * que resuelve cuando ESA frase terminó de sonar (modo automático la
+   * espera; modo manual la dispara sin bloquear).
+   */
+  function encolarVoz(payload: VozPayload): Promise<void> {
+    if (!vozDisponible) return Promise.resolve();
+    const reproduccion = vozChainRef.current.then(() =>
+      reproducirVoz(payload),
+    );
+    vozChainRef.current = reproduccion;
+    return reproduccion;
+  }
 
   useEffect(() => {
     function onFullscreenChange() {
@@ -294,7 +446,11 @@ export function EjecucionPanel({
     setJustRevealedIdx(indice);
     setReemplazoDestacado(null);
 
+    const ganadorRevelado = lista[indice];
     if (nuevoCount >= lista.length) {
+      // Último ganador: su anuncio y el cierre suenan sin bloquear.
+      if (ganadorRevelado) void encolarVoz(payloadVozGanador(ganadorRevelado));
+      void encolarVoz({ tipo: "cierre" });
       toast.success(
         `¡Sorteo completado! ${lista.length} ganador${lista.length === 1 ? "" : "es"} revelado${lista.length === 1 ? "" : "s"}`,
       );
@@ -303,8 +459,14 @@ export function EjecucionPanel({
     }
 
     if (modoRevelacion === "AUTOMATICO") {
+      // Esperar el anuncio del ganador antes de girar por el siguiente.
+      if (ganadorRevelado) {
+        await encolarVoz(payloadVozGanador(ganadorRevelado));
+      }
       await new Promise((r) => setTimeout(r, PAUSA_CELEBRACION_MS));
       await revelarSiguiente(lista, nuevoCount);
+    } else if (ganadorRevelado) {
+      void encolarVoz(payloadVozGanador(ganadorRevelado));
     }
   }
 
@@ -339,6 +501,7 @@ export function EjecucionPanel({
     setJustRevealedIdx(null);
     setReemplazoDestacado(null);
     setRollingName("PREPARANDO TÓMBOLA...");
+    void encolarVoz({ tipo: "inicio", nombreSorteo: nombre });
 
     try {
       const elegRes = await fetch(
@@ -415,6 +578,10 @@ export function EjecucionPanel({
         return;
       }
 
+      // Precargar los anuncios de todos los ganadores en paralelo: la
+      // síntesis ocurre mientras se revelan los primeros premios.
+      adjudicados.forEach((g) => prefetchVoz(payloadVozGanador(g)));
+
       setColaGanadores(adjudicados);
       setReveladosCount(1);
       setJustRevealedIdx(0);
@@ -425,13 +592,17 @@ export function EjecucionPanel({
         );
       }
 
+      const primerAnuncio = encolarVoz(payloadVozGanador(adjudicados[0]));
+
       if (adjudicados.length === 1) {
+        void encolarVoz({ tipo: "cierre" });
         toast.success("¡Sorteo completado! 1 ganador revelado");
         router.refresh();
         return;
       }
 
       if (modoRevelacion === "AUTOMATICO") {
+        await primerAnuncio;
         await new Promise((r) => setTimeout(r, PAUSA_CELEBRACION_MS));
         await revelarSiguiente(adjudicados, 1);
       }
@@ -492,6 +663,8 @@ export function EjecucionPanel({
       }
       setReemplazoDestacado(nuevo);
       setJustRevealedIdx(idxReemplazado ?? (nuevo.posicion ?? 1) - 1);
+      void encolarVoz({ tipo: "reemplazo" });
+      void encolarVoz(payloadVozGanador(nuevo));
       toast.success(
         `Reemplazo confirmado: ${nuevo.nombre} recibe el premio #${nuevo.posicion}`,
       );
@@ -674,6 +847,31 @@ export function EjecucionPanel({
               {Math.max(cantidadGanadores, ganadoresMostrados.length)}
             </span>
           </div>
+          {vozDisponible && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={toggleVoz}
+              title={
+                vozActiva
+                  ? "Silenciar voz animadora"
+                  : "Activar voz animadora"
+              }
+            >
+              {vozActiva ? (
+                <>
+                  <Volume2 className="size-4" />
+                  Voz
+                </>
+              ) : (
+                <>
+                  <VolumeX className="size-4" />
+                  Voz
+                </>
+              )}
+            </Button>
+          )}
           <Button
             type="button"
             variant="outline"
