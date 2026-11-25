@@ -159,9 +159,9 @@ const VOZ_MAX_MS = 15000;
 
 type VozPayload =
   | { tipo: "inicio"; nombreSorteo: string }
+  | { tipo: "intro-ganador" }
   | {
       tipo: "ganador";
-      posicion: number;
       nombre: string;
       puesto?: string | null;
       departamento?: string | null;
@@ -172,7 +172,6 @@ type VozPayload =
 function payloadVozGanador(g: GanadorInfo): VozPayload {
   return {
     tipo: "ganador",
-    posicion: g.posicion ?? 1,
     nombre: g.nombre,
     puesto: g.puesto ?? null,
     departamento: g.departamento ?? null,
@@ -303,6 +302,7 @@ export function EjecucionPanel({
     prefetchVoz({ tipo: "inicio", nombreSorteo: nombre });
     prefetchVoz({ tipo: "cierre" });
     prefetchVoz({ tipo: "reemplazo" });
+    prefetchVoz({ tipo: "intro-ganador" });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vozDisponible, nombre]);
 
@@ -362,6 +362,16 @@ export function EjecucionPanel({
     );
     vozChainRef.current = reproduccion;
     return reproduccion;
+  }
+
+  /**
+   * Anuncia un ganador en dos frases encadenadas: el intro fijo (ya
+   * cacheado, compartido entre sorteos) y los datos variables del empleado.
+   * Devuelve la promesa de la segunda frase para el modo automático.
+   */
+  function anunciarGanador(g: GanadorInfo): Promise<void> {
+    void encolarVoz({ tipo: "intro-ganador" });
+    return encolarVoz(payloadVozGanador(g));
   }
 
   useEffect(() => {
@@ -456,7 +466,7 @@ export function EjecucionPanel({
     const ganadorRevelado = lista[indice];
     if (nuevoCount >= lista.length) {
       // Último ganador: su anuncio y el cierre suenan sin bloquear.
-      if (ganadorRevelado) void encolarVoz(payloadVozGanador(ganadorRevelado));
+      if (ganadorRevelado) void anunciarGanador(ganadorRevelado);
       void encolarVoz({ tipo: "cierre" });
       toast.success(
         `¡Sorteo completado! ${lista.length} ganador${lista.length === 1 ? "" : "es"} revelado${lista.length === 1 ? "" : "s"}`,
@@ -468,12 +478,12 @@ export function EjecucionPanel({
     if (modoRevelacion === "AUTOMATICO") {
       // Esperar el anuncio del ganador antes de girar por el siguiente.
       if (ganadorRevelado) {
-        await encolarVoz(payloadVozGanador(ganadorRevelado));
+        await anunciarGanador(ganadorRevelado);
       }
       await new Promise((r) => setTimeout(r, PAUSA_CELEBRACION_MS));
       await revelarSiguiente(lista, nuevoCount);
     } else if (ganadorRevelado) {
-      void encolarVoz(payloadVozGanador(ganadorRevelado));
+      void anunciarGanador(ganadorRevelado);
     }
   }
 
@@ -599,7 +609,7 @@ export function EjecucionPanel({
         );
       }
 
-      const primerAnuncio = encolarVoz(payloadVozGanador(adjudicados[0]));
+      const primerAnuncio = anunciarGanador(adjudicados[0]);
 
       if (adjudicados.length === 1) {
         void encolarVoz({ tipo: "cierre" });
@@ -671,7 +681,7 @@ export function EjecucionPanel({
       setReemplazoDestacado(nuevo);
       setJustRevealedIdx(idxReemplazado ?? (nuevo.posicion ?? 1) - 1);
       void encolarVoz({ tipo: "reemplazo" });
-      void encolarVoz(payloadVozGanador(nuevo));
+      void anunciarGanador(nuevo);
       toast.success(
         `Reemplazo confirmado: ${nuevo.nombre} recibe el premio #${nuevo.posicion}`,
       );

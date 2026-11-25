@@ -18,17 +18,17 @@ describe("plantillas de voz", () => {
     expect(
       construirFrase({ tipo: "inicio", nombreSorteo: "Tablet Samsung" }),
     ).toBe("¡Bienvenidos! Comienza el sorteo Tablet Samsung.");
+    expect(construirFrase({ tipo: "intro-ganador" })).toBe(
+      "¡Y el ganador es!",
+    );
     expect(
       construirFrase({
         tipo: "ganador",
-        posicion: 2,
         nombre: "Ana López",
         puesto: "Vendedora",
         departamento: "Ventas",
       }),
-    ).toBe(
-      "¡Y el ganador número 2 es, Ana López, Vendedora del departamento de Ventas!",
-    );
+    ).toBe("¡Ana López, Vendedora del departamento de Ventas!");
     expect(construirFrase({ tipo: "reemplazo" })).toContain("reemplazo");
     expect(construirFrase({ tipo: "cierre" })).toContain("ganadores");
   });
@@ -37,37 +37,31 @@ describe("plantillas de voz", () => {
     expect(
       construirFrase({
         tipo: "ganador",
-        posicion: 1,
         nombre: "JUAN CARLOS PÉREZ",
         puesto: null,
         departamento: null,
       }),
-    ).toBe("¡Y el ganador número 1 es, Juan Carlos Pérez!");
+    ).toBe("¡Juan Carlos Pérez!");
     expect(
       construirFrase({
         tipo: "ganador",
-        posicion: 3,
         nombre: "MARÍA LÓPEZ",
         puesto: "ANALISTA",
         departamento: null,
       }),
-    ).toBe("¡Y el ganador número 3 es, María López, Analista!");
+    ).toBe("¡María López, Analista!");
     expect(
       construirFrase({
         tipo: "ganador",
-        posicion: 4,
         nombre: "Ana Ruiz",
         departamento: "OPERACIONES",
       }),
-    ).toBe(
-      "¡Y el ganador número 4 es, Ana Ruiz, del departamento de Operaciones!",
-    );
+    ).toBe("¡Ana Ruiz, del departamento de Operaciones!");
   });
 
   it("la frase de ganador no contiene elipsis larga antes del nombre", () => {
     const frase = construirFrase({
       tipo: "ganador",
-      posicion: 1,
       nombre: "Ana",
       puesto: null,
       departamento: null,
@@ -80,16 +74,18 @@ describe("plantillas de voz", () => {
     expect(
       vozRequestSchema.safeParse({
         tipo: "ganador",
-        posicion: 1,
         nombre: "Ana",
         puesto: "Vendedora",
         departamento: "Ventas",
       }).success,
     ).toBe(true);
+    expect(vozRequestSchema.safeParse({ tipo: "intro-ganador" }).success).toBe(
+      true,
+    );
     expect(vozRequestSchema.safeParse({ tipo: "decir", texto: "x" }).success)
       .toBe(false);
     expect(
-      vozRequestSchema.safeParse({ tipo: "ganador", posicion: 0, nombre: "A" }).success,
+      vozRequestSchema.safeParse({ tipo: "ganador" }).success,
     ).toBe(false);
     expect(vozRequestSchema.safeParse({ tipo: "inicio" }).success).toBe(false);
   });

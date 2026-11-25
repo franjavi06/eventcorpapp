@@ -14,8 +14,10 @@ export const vozRequestSchema = z.discriminatedUnion("tipo", [
     nombreSorteo: textoCorto,
   }),
   z.object({
+    tipo: z.literal("intro-ganador"),
+  }),
+  z.object({
     tipo: z.literal("ganador"),
-    posicion: z.coerce.number().int().min(1).max(999),
     nombre: textoCorto,
     puesto: textoCorto.nullish(),
     departamento: textoCorto.nullish(),
@@ -70,10 +72,15 @@ export function construirFrase(input: VozRequest): string {
   switch (input.tipo) {
     case "inicio":
       return `¡Bienvenidos! Comienza el sorteo ${input.nombreSorteo}.`;
+    case "intro-ganador":
+      // Fija y compartida entre todos los sorteos: se sintetiza una sola
+      // vez y queda en caché para siempre.
+      return "¡Y el ganador es!";
     case "ganador":
-      // Sin elipsis larga antes del nombre: la pausa hacía que el modelo
-      // re-detectara el idioma a media frase y balbuceara en otro idioma.
-      return `¡Y el ganador número ${input.posicion} es, ${detalleGanador(input)}!`;
+      // Frase exclamada e independiente (sin número ni elipsis): suena
+      // natural encadenada tras "¡Y el ganador es!" y mantiene el texto
+      // variable lo más corto posible (menos caracteres sintetizados).
+      return `¡${detalleGanador(input)}!`;
     case "reemplazo":
       return "El ganador no se encuentra presente. Sorteamos un reemplazo.";
     case "cierre":
