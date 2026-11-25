@@ -159,7 +159,13 @@ const VOZ_MAX_MS = 15000;
 
 type VozPayload =
   | { tipo: "inicio"; nombreSorteo: string }
-  | { tipo: "ganador"; posicion: number; nombre: string; empresa: string }
+  | {
+      tipo: "ganador";
+      posicion: number;
+      nombre: string;
+      puesto?: string | null;
+      departamento?: string | null;
+    }
   | { tipo: "reemplazo" }
   | { tipo: "cierre" };
 
@@ -168,7 +174,8 @@ function payloadVozGanador(g: GanadorInfo): VozPayload {
     tipo: "ganador",
     posicion: g.posicion ?? 1,
     nombre: g.nombre,
-    empresa: g.empresa,
+    puesto: g.puesto ?? null,
+    departamento: g.departamento ?? null,
   };
 }
 

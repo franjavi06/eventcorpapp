@@ -17,7 +17,8 @@ export const vozRequestSchema = z.discriminatedUnion("tipo", [
     tipo: z.literal("ganador"),
     posicion: z.coerce.number().int().min(1).max(999),
     nombre: textoCorto,
-    empresa: textoCorto,
+    puesto: textoCorto.nullish(),
+    departamento: textoCorto.nullish(),
   }),
   z.object({
     tipo: z.literal("reemplazo"),
@@ -29,13 +30,50 @@ export const vozRequestSchema = z.discriminatedUnion("tipo", [
 
 export type VozRequest = z.infer<typeof vozRequestSchema>;
 
+/**
+ * Palabras en MAYÚSCULAS sostenidas (típicas en datos de empleados) el TTS
+ * las puede deletrear como siglas; se pasan a formato capitalizado.
+ */
+function capitalizar(palabra: string): string {
+  if (palabra.length > 2 && palabra === palabra.toUpperCase()) {
+    return palabra.charAt(0).toUpperCase() + palabra.slice(1).toLowerCase();
+  }
+  return palabra;
+}
+
+function normalizarNombre(texto: string): string {
+  return texto.split(/(\s+)/).map((parte) => capitalizar(parte)).join("");
+}
+
+function detalleGanador(input: {
+  nombre: string;
+  puesto?: string | null;
+  departamento?: string | null;
+}): string {
+  const nombre = normalizarNombre(input.nombre);
+  const puesto = input.puesto?.trim()
+    ? normalizarNombre(input.puesto.trim())
+    : null;
+  const departamento = input.departamento?.trim()
+    ? normalizarNombre(input.departamento.trim())
+    : null;
+  if (puesto && departamento) {
+    return `${nombre}, ${puesto} del departamento de ${departamento}`;
+  }
+  if (puesto) return `${nombre}, ${puesto}`;
+  if (departamento) return `${nombre}, del departamento de ${departamento}`;
+  return nombre;
+}
+
 /** Construye el texto exacto a sintetizar para un tipo de frase. */
 export function construirFrase(input: VozRequest): string {
   switch (input.tipo) {
     case "inicio":
       return `¡Bienvenidos! Comienza el sorteo ${input.nombreSorteo}.`;
     case "ganador":
-      return `¡Y el ganador número ${input.posicion} es… ${input.nombre}, de ${input.empresa}!`;
+      // Sin elipsis larga antes del nombre: la pausa hacía que el modelo
+      // re-detectara el idioma a media frase y balbuceara en otro idioma.
+      return `¡Y el ganador número ${input.posicion} es, ${detalleGanador(input)}!`;
     case "reemplazo":
       return "El ganador no se encuentra presente. Sorteamos un reemplazo.";
     case "cierre":

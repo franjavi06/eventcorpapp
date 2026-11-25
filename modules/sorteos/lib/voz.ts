@@ -49,6 +49,13 @@ async function sintetizar(texto: string): Promise<Buffer | null> {
           text: texto.slice(0, MAX_TEXTO_LEN),
           model_id: modelId,
           language_code: "es",
+          voice_settings: {
+            // Estabilidad alta: menos artifacts y menos divagaciones del
+            // modelo a media frase (p. ej. cambios de idioma espurios).
+            stability: 0.75,
+            similarity_boost: 0.75,
+            use_speaker_boost: true,
+          },
         }),
         signal: AbortSignal.timeout(TTS_TIMEOUT_MS),
       },
