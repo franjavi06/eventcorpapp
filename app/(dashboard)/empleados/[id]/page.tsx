@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { idParamSchema } from "@/lib/validations/common";
 import { EmpleadoForm } from "@/modules/empleados/components/empleado-form";
+import { EmpleadoFotoEditor } from "@/modules/empleados/components/empleado-foto-editor";
 import { empleadoRepository } from "@/modules/empleados/repositories/empleado.repository";
 import { empresaRepository } from "@/modules/empresas/repositories/empresa.repository";
 
@@ -36,23 +37,33 @@ async function EmpleadoDetail({
         {empleado.empresa.codigo} — {empleado.empresa.nombre} · Código{" "}
         {empleado.codigo}
       </p>
-      <EmpleadoForm
-        empleadoId={empleado.id}
-        empresas={empresas}
-        defaultValues={{
-          empresaId: empleado.empresaId,
-          codigo: empleado.codigo,
-          identificacion: empleado.identificacion ?? "",
-          nombres: empleado.nombres,
-          apellidos: empleado.apellidos,
-          correo: empleado.correo,
-          departamento: empleado.departamento ?? "",
-          puesto: empleado.puesto ?? "",
-          zona: empleado.zona ?? "",
-          clasificacion: empleado.clasificacion ?? "",
-          fechaIngreso: empleado.fechaIngreso.toISOString().slice(0, 10),
-        }}
-      />
+      <div className="flex flex-col gap-6 md:flex-row md:items-start">
+        <EmpleadoFotoEditor
+          empleadoId={empleado.id}
+          empresaCodigo={empleado.empresa.codigo}
+          empleadoCodigo={empleado.codigo}
+          nombre={`${empleado.nombres} ${empleado.apellidos}`}
+        />
+        <div className="min-w-0 flex-1">
+          <EmpleadoForm
+            empleadoId={empleado.id}
+            empresas={empresas}
+            defaultValues={{
+              empresaId: empleado.empresaId,
+              codigo: empleado.codigo,
+              identificacion: empleado.identificacion ?? "",
+              nombres: empleado.nombres,
+              apellidos: empleado.apellidos,
+              correo: empleado.correo,
+              departamento: empleado.departamento ?? "",
+              puesto: empleado.puesto ?? "",
+              zona: empleado.zona ?? "",
+              clasificacion: empleado.clasificacion ?? "",
+              fechaIngreso: empleado.fechaIngreso.toISOString().slice(0, 10),
+            }}
+          />
+        </div>
+      </div>
     </>
   );
 }

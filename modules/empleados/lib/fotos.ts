@@ -120,6 +120,39 @@ export async function saveEmpleadoFoto(
   return filePath;
 }
 
+/** Elimina todas las variantes de foto de un empleado. Devuelve true si borró alguna. */
+export async function deleteEmpleadoFoto(
+  empresaCodigo: string,
+  empleadoCodigo: string,
+): Promise<boolean> {
+  const safeEmpleado = sanitizeFotoSegment(
+    empleadoCodigo,
+    "código de empleado",
+  );
+  const dir = getEmpresaFotoDir(empresaCodigo);
+  const targetKey = normalizeCodigoKey(safeEmpleado);
+  let entries: string[];
+  try {
+    entries = await fs.readdir(dir);
+  } catch {
+    return false;
+  }
+  const variantes = entries.filter((name) => {
+    const parsed = path.parse(name);
+    return (
+      parsed.name.toLowerCase() !== RESERVED_LOGO_BASENAME &&
+      normalizeCodigoKey(parsed.name) === targetKey &&
+      parsed.ext.toLowerCase() in IMAGE_EXTENSIONS
+    );
+  });
+  await Promise.all(
+    variantes.map((name) =>
+      fs.unlink(path.join(dir, name)).catch(() => undefined),
+    ),
+  );
+  return variantes.length > 0;
+}
+
 export async function findEmpleadoFotoFile(
   empresaCodigo: string,
   empleadoCodigo: string,
