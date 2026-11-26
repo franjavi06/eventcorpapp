@@ -41,7 +41,8 @@ export const empleadoUpdateSchema = empleadoCreateSchema.partial().extend({
 export const empleadoListQuerySchema = paginationSchema.extend({
   q: z.string().trim().max(100).optional(),
   empresaId: uuidSchema.optional(),
-  activo: z.enum(["true", "false", "all"]).default("all"),
+  // Por defecto el listado muestra solo activos; "all" llega explícito desde el filtro
+  activo: z.enum(["true", "false", "all"]).default("true"),
 });
 
 export type EmpleadoCreateInput = z.output<typeof empleadoCreateSchema>;

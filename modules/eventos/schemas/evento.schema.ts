@@ -53,7 +53,8 @@ export const eventoUpdateSchema = eventoBaseFields
 
 export const eventoListQuerySchema = paginationSchema.extend({
   q: z.string().trim().max(100).optional(),
-  estado: z.enum([...EVENTO_ESTADOS, "all"]).default("all"),
+  // Por defecto el listado muestra solo eventos activos; "all" llega explícito desde el filtro
+  estado: z.enum([...EVENTO_ESTADOS, "all"]).default("ACTIVO"),
 });
 
 export const eventoEmpresaSchema = z.object({ empresaId: uuidSchema });

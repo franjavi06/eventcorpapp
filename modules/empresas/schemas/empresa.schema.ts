@@ -28,7 +28,8 @@ export const empresaUpdateSchema = empresaCreateSchema.partial().extend({
 
 export const empresaListQuerySchema = paginationSchema.extend({
   q: z.string().trim().max(100).optional(),
-  activo: z.enum(["true", "false", "all"]).default("all"),
+  // Por defecto el listado muestra solo activos; "all" llega explícito desde el filtro
+  activo: z.enum(["true", "false", "all"]).default("true"),
 });
 
 export type EmpresaCreateInput = z.output<typeof empresaCreateSchema>;
