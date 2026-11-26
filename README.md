@@ -7,7 +7,7 @@ Plataforma corporativa multi-empresa para la administración de eventos, colabor
 - **Empresas del grupo**: alta, edición, activación/desactivación lógica y logo por empresa (`public/fotos/{CODIGO_EMPRESA}/logo.png` o subida desde el formulario).
 - **Empleados**:
   - Gestión individual y **carga masiva desde Excel (`.xlsx`)** con plantilla descargable, importación parcial con reporte de errores por fila y soporte para múltiples formatos de fecha (`YYYY-MM-DD`, `dd/mm/yyyy`, fechas de Excel).
-  - Fotos por empresa (`public/fotos/{CODIGO_EMPRESA}/{codigo}.jpg`) con subida en lote desde `/empleados/carga` y tolerancia a diferencias de ceros a la izquierda (ej. `00033` en BD ↔ `0033.jpg`).
+  - Fotos por empresa (`public/fotos/{CODIGO_EMPRESA}/{codigo}.jpg`) con subida en lote desde `/empleados/carga`, subida/cambio/eliminación individual desde la ficha del empleado (`/empleados/[id]`) y tolerancia a diferencias de ceros a la izquierda (ej. `00033` en BD ↔ `0033.jpg`).
 - **Eventos y empresas habilitadas**:
   - Creación y gestión de eventos (`BORRADOR`, `ACTIVO`, `FINALIZADO`, `CANCELADO`).
   - Al habilitar una empresa en un evento, todos sus empleados activos quedan inscritos automáticamente como participantes.
@@ -17,9 +17,12 @@ Plataforma corporativa multi-empresa para la administración de eventos, colabor
   - Exclusión de sorteos específica por evento con motivo y responsable, sin afectar la asistencia.
 - **Sorteos y Módulo de Ruleta/Premiación**:
   - Configuración por sorteo de cantidad de ganadores, obligatoriedad de asistencia, modo de revelación (`AUTOMATICO` o `MANUAL`) y duración de giro por ganador.
-  - Motor de reglas combinadas con `AND` sobre un catálogo seguro de campos de `EMPRESA` y `EMPLEADO`.
-  - Vista previa en tiempo real de candidatos elegibles.
+  - Motor de reglas combinadas con `AND` sobre un catálogo seguro de campos de `EMPRESA` y `EMPLEADO`, más **cuotas por valor** (ej. N premios reservados por departamento o empresa).
+  - Vista previa en tiempo real de candidatos elegibles y simulación del reparto.
   - Pantalla dedicada de **Ruleta y Premiación** (`/eventos/[id]/sorteos/[sorteoId]/ejecutar`) con modo **pantalla completa**, logos de empresas participantes, revelación uno a uno de ganadores (con foto, puesto, departamento y empresa) y garantía en PostgreSQL de **máximo un premio por persona en cada evento**.
+  - **Sorteos parciales**: cuando hay menos candidatos elegibles que premios, el operador puede ejecutar adjudicando solo los cupos disponibles; los vacantes quedan documentados en la ejecución, los reportes y la auditoría.
+  - **Ganadores adicionales** tras finalizar el sorteo (libres entre elegibles o restringidos por cuota) y **reemplazo de ganadores no presentes** con motivo auditado.
+  - **Voz animadora con ElevenLabs** (opcional): bienvenida, anuncio de cada ganador (nombre, puesto y departamento), aviso de reemplazo y cierre, sincronizada con la revelación y con toggle de silencio en pantalla. El audio se cachea en disco y la ruleta nunca se bloquea si la voz falla.
 - **Reportes y Auditoría**:
   - Dashboard en vivo con KPIs, avance de check-in general y por empresa, sorteos del evento activo, últimos ganadores y recién llegados.
   - Reporte detallado por evento con **exportación a Excel (`.xlsx`)** (hojas *Resumen*, *Ganadores* y *Participantes*).
@@ -67,6 +70,10 @@ Plataforma corporativa multi-empresa para la administración de eventos, colabor
    ADMIN_INITIAL_USER="admin"
    ADMIN_INITIAL_EMAIL="admin@eventcorp.local"
    ADMIN_INITIAL_PASSWORD="Admin123!"
+
+   # Voz animadora (opcional — sin claves la funcionalidad queda desactivada)
+   ELEVENLABS_API_KEY=""
+   ELEVENLABS_VOICE_ID=""
    ```
 
 3. **Aplicar migraciones y generar el cliente Prisma**:
@@ -89,7 +96,7 @@ Plataforma corporativa multi-empresa para la administración de eventos, colabor
 | Comando | Descripción |
 | --- | --- |
 | `npm run dev` | Inicia el servidor de desarrollo en `http://localhost:3000` |
-| `npm run build` | Genera el build de producción |
+| `npm run build` | Regenera el cliente Prisma y genera el build de producción |
 | `npm run start` | Inicia el servidor de producción |
 | `npm run typecheck` | Verifica tipos con `tsc --noEmit` |
 | `npm run lint` | Ejecuta ESLint |
@@ -127,3 +134,62 @@ tests/
   e2e/                  # Pruebas Playwright
 proxy.ts                # Protección de rutas y API en servidor
 ```
+
+## Operación en producción (laptop del evento)
+
+El sistema está pensado para correr en una laptop Windows dentro de la red local del evento, servido con **PM2**:
+
+| Archivo | Acción |
+| --- | --- |
+| `start.bat` | Inicia la app con PM2 en `http://localhost:3000` (accesible por red LAN en el puerto 3000) |
+| `stop.bat` | Detiene la app |
+| `restart.bat` | Reinicia la app (usar tras actualizar código) |
+| `status.bat` | Muestra el estado del proceso PM2 |
+| `logs.bat` | Muestra los logs en vivo |
+
+**Requisito único adicional**: PM2 instalado globalmente (`npm install -g pm2`) y PostgreSQL corriendo en la laptop.
+
+### Actualizar el sistema en la laptop del cliente
+
+```bash
+git pull
+# solo si el pull trajo cambios en package.json o package-lock.json:
+npm ci
+npx prisma migrate deploy
+npm run build      # incluye prisma generate automáticamente
+restart.bat
+```
+
+### Reiniciar el sistema en limpio (entre eventos)
+
+> **ADVERTENCIA**: esto borra TODOS los datos — empresas, empleados, eventos, sorteos, ganadores y auditoría — sin posibilidad de recuperación. Exporta antes cualquier reporte que necesites conservar.
+
+```bash
+stop.bat
+npx prisma migrate reset --force     # recrea la base vacía con las migraciones aplicadas
+rmdir /s /q public\fotos             # borra fotos de empleados y logos (opcional pero recomendado)
+rmdir /s /q data                     # borra el caché de audios de voz (opcional, solo ahorra re-síntesis)
+start.bat
+```
+
+No hace falta sembrar nada: en el primer login el sistema recrea automáticamente los 4 roles y el usuario administrador inicial definido en `.env` (`ADMIN_INITIAL_*`). Después hay que volver a crear empresas, importar empleados por Excel en `/empleados/carga` y subir las fotos.
+
+## Voz animadora (ElevenLabs)
+
+La ruleta puede anunciar con voz la bienvenida, cada ganador, los reemplazos y el cierre del sorteo. Es **opcional**: sin claves configuradas la funcionalidad queda inactiva y el botón de voz no aparece en pantalla.
+
+```env
+ELEVENLABS_API_KEY="sk_..."
+ELEVENLABS_VOICE_ID="id-de-la-voz"
+# ELEVENLABS_MODEL_ID=""   # opcional, default eleven_flash_v2_5 (baja latencia, español)
+# VOZ_DIR=""               # opcional, default data/audio/voz
+```
+
+Notas operativas:
+
+- **La clave vive solo en el servidor**; el navegador recibe audio ya sintetizado desde `POST /api/voz`, que solo acepta plantillas cerradas (nadie puede sintetizar texto arbitrario con tus créditos).
+- **Caché en disco** (`data/audio/voz/`): cada frase se sintetiza una sola vez por combinación de voz+modelo+texto. Las frases fijas (intro, reemplazo, cierre) se comparten entre todos los sorteos; los nombres de ganadores son lo único variable. Borrar la carpeta es seguro — solo re-sintetiza.
+- Al **cambiar `ELEVENLABS_VOICE_ID`** hay que reiniciar la app (`restart.bat`); los audios de la voz anterior simplemente quedan sin uso.
+- **Fallback silencioso**: sin internet, sin crédito o con error de ElevenLabs la ruleta funciona exactamente igual, solo que muda.
+- Ten en cuenta que los nombres de empleados se envían a ElevenLabs para la síntesis.
+
