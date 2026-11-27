@@ -174,6 +174,19 @@ start.bat
 
 No hace falta sembrar nada: en el primer login el sistema recrea automáticamente los 4 roles y el usuario administrador inicial definido en `.env` (`ADMIN_INITIAL_*`). Después hay que volver a crear empresas, importar empleados por Excel en `/empleados/carga` y subir las fotos.
 
+## Despliegue en VPS (Coolify)
+
+La aplicación también está desplegada en el VPS corporativo mediante **Coolify** (proyecto `EventCorp`):
+
+- **URL**: `https://74.91.171.201.sslip.io` (temporal; el dominio definitivo `eventos.lafabril.com.do` se configurará con un registro DNS `A` apuntando al VPS).
+- **Base de datos**: PostgreSQL dedicado (`eventcorp-postgres`), accesible solo dentro de la red docker de Coolify — no expuesta a internet.
+- **Auto-deploy**: cada push a `master` dispara un redeploy automático vía webhook de la GitHub App.
+- **Migraciones**: el script `start` ejecuta `prisma migrate deploy` antes de levantar Next.js, así que las migraciones pendientes se aplican solas en cada arranque.
+- **Fotos**: persisten en el volumen `eventcorp-fotos` montado en `/data/fotos` (`FOTOS_DIR`), sobreviviendo a los redeploys.
+- **Operación**: todo se gestiona desde el dashboard de Coolify (`http://74.91.171.201:8000`) — logs, reinicios, variables de entorno y redeploys manuales.
+
+> **Contingencia**: el despliegue VPS depende del internet del venue el día del evento. La laptop local con PM2 sigue siendo la contingencia operativa.
+
 ## Voz animadora (ElevenLabs)
 
 La ruleta puede anunciar con voz la bienvenida, cada ganador, los reemplazos y el cierre del sorteo. Es **opcional**: sin claves configuradas la funcionalidad queda inactiva y el botón de voz no aparece en pantalla.
