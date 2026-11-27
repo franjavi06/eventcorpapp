@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Download } from "lucide-react";
 
 import { FilterTabs } from "@/components/shared/filter-tabs";
 import { SearchForm } from "@/components/shared/search-form";
@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { firstValues } from "@/lib/params";
 import { idParamSchema } from "@/lib/validations/common";
 import { getEvento } from "@/modules/eventos/services/evento.service";
+import { AsistenciaImportDialog } from "@/modules/participantes/components/asistencia-import-dialog";
 import { CheckInFullscreenContainer } from "@/modules/participantes/components/checkin-fullscreen-container";
 import { CheckInList } from "@/modules/participantes/components/checkin-list";
 import { PoncheForm } from "@/modules/participantes/components/ponche-form";
@@ -54,6 +55,16 @@ async function CheckInContent({
           Participantes
         </Link>
         <h1 className="text-2xl font-semibold tracking-tight">Check-in</h1>
+        <div className="ml-auto flex items-center gap-2">
+          <AsistenciaImportDialog eventoId={eventoId} />
+          <a
+            href={`/api/eventos/${eventoId}/asistencias/excel`}
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            <Download className="size-4" />
+            Exportar asistencia
+          </a>
+        </div>
       </div>
       <p className="text-sm text-muted-foreground">
         {evento.nombre} · <span className="font-mono">{evento.codigo}</span>
