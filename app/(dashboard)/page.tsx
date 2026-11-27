@@ -708,18 +708,18 @@ export default function DashboardPage() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Link
-            href="/empleados/carga"
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            <FileSpreadsheet className="size-4" />
-            Carga masiva
-          </Link>
-          <Link
             href="/empresas/nueva"
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             <Building2 className="size-4" />
             Nueva empresa
+          </Link>
+          <Link
+            href="/empleados/carga"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            <FileSpreadsheet className="size-4" />
+            Carga masiva
           </Link>
           <Link href="/eventos/nuevo" className={buttonVariants({ size: "sm" })}>
             <Plus className="size-4" />
