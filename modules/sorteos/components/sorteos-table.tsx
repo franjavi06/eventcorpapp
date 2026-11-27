@@ -11,6 +11,7 @@ import {
 import { EmptyState } from "@/components/shared/empty-state";
 import { Pagination } from "@/components/shared/pagination";
 import { buttonVariants } from "@/components/ui/button";
+import { ReglasTooltip } from "@/modules/sorteos/components/reglas-tooltip";
 import type { SorteoListQuery } from "@/modules/sorteos/schemas/sorteo.schema";
 import { listSorteos } from "@/modules/sorteos/services/sorteo.service";
 
@@ -96,10 +97,12 @@ export async function SorteosTable({
                   Asistencia{" "}
                   {s.asistenciaObligatoria ? "obligatoria" : "opcional"}
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg bg-purple-500/10 px-2.5 py-1 text-xs font-semibold text-purple-500">
-                  <ListFilter className="size-3.5" />
-                  {s._count.reglas} regla{s._count.reglas === 1 ? "" : "s"}
-                </span>
+                <ReglasTooltip reglas={s.reglas}>
+                  <span className="inline-flex items-center gap-1.5 rounded-lg bg-purple-500/10 px-2.5 py-1 text-xs font-semibold text-purple-500">
+                    <ListFilter className="size-3.5" />
+                    {s._count.reglas} regla{s._count.reglas === 1 ? "" : "s"}
+                  </span>
+                </ReglasTooltip>
               </div>
             </div>
 
