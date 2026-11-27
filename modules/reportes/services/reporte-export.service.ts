@@ -85,10 +85,13 @@ function drawPageFooters(doc: jsPDF, label: string) {
 function lastTableY(doc: jsPDF, fallback: number): number {
   const table = (
     doc as unknown as {
-      getLastAutoTable?: () => { finalY?: number } | null;
+      lastAutoTable?: { finalY?: number } | false;
     }
-  ).getLastAutoTable?.();
-  return table?.finalY ?? fallback;
+  ).lastAutoTable;
+  if (table && typeof table === "object" && table.finalY != null) {
+    return table.finalY;
+  }
+  return fallback;
 }
 
 function tableOptions(
