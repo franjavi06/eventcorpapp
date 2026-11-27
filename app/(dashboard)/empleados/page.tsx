@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { Plus, Upload } from "lucide-react";
+import { Download, Plus, Upload } from "lucide-react";
 
 import { EstadoFilter } from "@/components/shared/estado-filter";
 import { SearchForm } from "@/components/shared/search-form";
@@ -51,6 +51,17 @@ async function EmpleadosContent({
           activo={query.activo}
           params={{ q: query.q, empresaId: query.empresaId }}
         />
+        <a
+          href={`/api/empleados/exportar?${new URLSearchParams({
+            ...(query.q ? { q: query.q } : {}),
+            ...(query.empresaId ? { empresaId: query.empresaId } : {}),
+            activo: query.activo,
+          }).toString()}`}
+          className={buttonVariants({ variant: "outline", size: "sm" })}
+        >
+          <Download className="size-4" />
+          Exportar
+        </a>
       </div>
       <EmpleadosTable query={query} />
     </>
