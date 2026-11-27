@@ -291,6 +291,57 @@ async function ReporteContent({
           </CardContent>
         </Card>
       )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">
+            Asistencia ({r.asistentes.length})
+          </CardTitle>
+          <CardDescription>
+            Empleados que registraron check-in, en orden de llegada.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="max-h-[480px] overflow-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Hora</TableHead>
+                  <TableHead>Código</TableHead>
+                  <TableHead>Empleado</TableHead>
+                  <TableHead>Puesto</TableHead>
+                  <TableHead>Departamento</TableHead>
+                  <TableHead>Empresa</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {r.asistentes.map((a) => (
+                  <TableRow key={a.id}>
+                    <TableCell>
+                      {a.registradoAt ? formatDateTime(a.registradoAt) : "—"}
+                    </TableCell>
+                    <TableCell>{a.codigo}</TableCell>
+                    <TableCell className="font-medium">{a.empleado}</TableCell>
+                    <TableCell>{a.puesto ?? "—"}</TableCell>
+                    <TableCell>{a.departamento ?? "—"}</TableCell>
+                    <TableCell>{a.empresa}</TableCell>
+                  </TableRow>
+                ))}
+                {r.asistentes.length === 0 && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={6}
+                      className="text-center text-muted-foreground"
+                    >
+                      Aún no hay asistencias registradas.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

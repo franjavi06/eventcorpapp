@@ -17,11 +17,27 @@ export async function getReporteEvento(eventoId: string) {
   });
   if (!evento) throw new NotFoundError("Evento no encontrado");
 
-  const [participantes, asistencias, elegibles, sorteos, ganadores] =
+  const [participantes, asistentesRows, elegibles, sorteos, ganadores] =
     await prisma.$transaction([
       prisma.eventoParticipante.count({ where: { eventoId } }),
-      prisma.asistencia.count({
-        where: { participante: { eventoId } },
+      prisma.eventoParticipante.findMany({
+        where: { eventoId, asistencia: { isNot: null } },
+        orderBy: { asistencia: { registradoAt: "asc" } },
+        select: {
+          id: true,
+          empleado: {
+            select: {
+              codigo: true,
+              nombres: true,
+              apellidos: true,
+              puesto: true,
+              departamento: true,
+              zona: true,
+              empresa: { select: { nombre: true, codigo: true } },
+            },
+          },
+          asistencia: { select: { registradoAt: true } },
+        },
       }),
       prisma.eventoParticipante.count({
         where: {
@@ -118,12 +134,24 @@ export async function getReporteEvento(eventoId: string) {
     totales: {
       empresas: evento.empresas.length,
       participantes,
-      asistencias,
+      asistencias: asistentesRows.length,
       elegibles,
       sorteos: sorteos.length,
       ganadores: ganadores.filter((g) => g.estado === "VALIDO").length,
     },
     empresas,
+    asistentes: asistentesRows.map((p) => ({
+      id: p.id,
+      codigo: p.empleado.codigo,
+      nombres: p.empleado.nombres,
+      apellidos: p.empleado.apellidos,
+      empleado: `${p.empleado.nombres} ${p.empleado.apellidos}`,
+      puesto: p.empleado.puesto,
+      departamento: p.empleado.departamento,
+      zona: p.empleado.zona,
+      empresa: p.empleado.empresa.nombre,
+      registradoAt: p.asistencia?.registradoAt ?? null,
+    })),
     sorteos: sorteos.map((s) => ({
       id: s.id,
       nombre: s.nombre,

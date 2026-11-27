@@ -87,7 +87,7 @@ async function loadWorkbook(buffer: Buffer) {
 describe("exportación de reportes", () => {
   beforeEach(cleanDatabase);
 
-  it("genera el Excel del evento con las 4 hojas esperadas", async () => {
+  it("genera el Excel del evento con las hojas esperadas", async () => {
     const { evento } = await setupConGanador();
 
     const { buffer, filename } = await buildEventoReporteExcel(evento.id);
@@ -100,14 +100,52 @@ describe("exportación de reportes", () => {
       "Resumen",
       "Sorteos",
       "Ganadores",
+      "Asistencia",
       "Participantes",
     ]);
 
     const ganadores = wb.getWorksheet("Ganadores");
     expect(ganadores?.rowCount).toBeGreaterThan(1);
 
+    const asistencia = wb.getWorksheet("Asistencia");
+    expect(asistencia?.rowCount).toBe(4); // encabezado + 3 ponchados
+
     const participantes = wb.getWorksheet("Participantes");
     expect(participantes?.rowCount).toBe(4); // encabezado + 3 empleados
+  });
+
+  it("expone en asistentes solo a quienes hicieron check-in", async () => {
+    const { empresa, evento } = await setupConGanador();
+    // Participante inscrito sin asistencia (creado tras los 3 con check-in)
+    await createEmpleado({
+      empresaId: empresa.id,
+      codigo: "E-SIN-ASISTENCIA",
+      identificacion: null,
+      nombres: "Sin",
+      apellidos: "Asistencia",
+      correo: null,
+      departamento: null,
+      puesto: null,
+      zona: null,
+      clasificacion: null,
+      fechaIngreso: new Date("2020-01-15"),
+    }).then((e) =>
+      import("@/modules/participantes/services/participante.service").then(
+        (m) => m.addParticipante(evento.id, { empleadoId: e.id }),
+      ),
+    );
+
+    const reporte = await getReporteEvento(evento.id);
+
+    expect(reporte.asistentes).toHaveLength(3);
+    expect(reporte.totales.asistencias).toBe(3);
+    expect(reporte.totales.participantes).toBe(4);
+    expect(
+      reporte.asistentes.every((a) => a.registradoAt instanceof Date),
+    ).toBe(true);
+    // Orden de llegada ascendente
+    const horas = reporte.asistentes.map((a) => a.registradoAt!.getTime());
+    expect([...horas].sort((x, y) => x - y)).toEqual(horas);
   });
 
   it("genera el PDF del evento en formato válido", async () => {

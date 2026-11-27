@@ -298,6 +298,33 @@ export async function buildEventoReporteExcel(
     styleSheetColumns(reemplazosSheet, 24);
   }
 
+  // Hoja: Asistencia (solo ponchados, en orden de llegada)
+  const asistenciaSheet = wb.addWorksheet("Asistencia");
+  const asisHeader = asistenciaSheet.addRow([
+    "Hora Check-in",
+    "Código",
+    "Apellidos",
+    "Nombres",
+    "Empresa",
+    "Departamento",
+    "Puesto",
+    "Zona",
+  ]);
+  asisHeader.font = { bold: true };
+  for (const a of r.asistentes) {
+    asistenciaSheet.addRow([
+      a.registradoAt ? formatDateTime(a.registradoAt) : "",
+      a.codigo,
+      a.apellidos,
+      a.nombres,
+      a.empresa,
+      a.departamento ?? "",
+      a.puesto ?? "",
+      a.zona ?? "",
+    ]);
+  }
+  styleSheetColumns(asistenciaSheet, 22);
+
   // Hoja 4: Participantes y Asistencia
   const partSheet = wb.addWorksheet("Participantes");
   const partHeader = partSheet.addRow([
